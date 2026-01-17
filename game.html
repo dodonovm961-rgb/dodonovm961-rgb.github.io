@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Шахматы с ИИ</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            color: white;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 30px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            grid-column: 1 / -1;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .subtitle {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        /* Шахматная доска */
+        .chess-board {
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            border: 10px solid #5d4037;
+            border-radius: 5px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            background: #f0d9b5;
+            position: relative;
+        }
+
+        .board-row {
+            display: flex;
+        }
+
+        .board-cell {
+            width: 12.5%;
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 40px;
+            font-weight: bold;
+        }
+
+        .board-cell.white {
+            background: #f0d9b5;
+        }
+
+        .board-cell.black {
+            background: #b58863;
+        }
+
+        .board-cell.selected {
+            background: #aec6cf;
+        }
+
+        .board-cell.possible-move::after {
+            content: '';
+            position: absolute;
+            width: 30%;
+            height: 30%;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.3);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .board-cell.possible-capture {
+            background: rgba(255, 100, 100, 0.5) !important;
+        }
+
+        .piece {
+            transition: transform 0.3s ease;
+            z-index: 10;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .piece.dragging {
+            transform: scale(1.1);
+            z-index: 100;
+        }
+
+        .piece.white {
+            color: #ffffff;
+            text-shadow: 1px 1px 2px #000000;
+        }
+
+        .piece.black {
+            color: #000000;
+            text-shadow: 1px 1px 2px #ffffff;
+        }
+
+        /* Панель управления */
+        .control-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .panel-section {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+        }
+
+        h2 {
+            font-size: 1.3em;
+            margin-bottom: 15px;
+            color: #ffd700;
+        }
+
+        .difficulty-selector {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .difficulty-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .difficulty-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .difficulty-btn.active {
+            background: #4CAF50;
+            box-shadow: 0 0 10px rgba(76, 175, 80, 0.5);
+        }
+
+        .game-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .control-btn {
+            flex: 1;
+            background: #2196F3;
+            border: none;
+            color: white;
+            padding: 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+        }
+
+        .control-btn:hover {
+            background: #1976D2;
+            transform: translateY(-2px);
+        }
+
+        .control-btn.reset {
+            background: #f44336;
+        }
+
+        .control-btn.reset:hover {
+            background: #d32f2f;
+        }
+
+        .game-info {
+            text-align: center;
+        }
+
+        .status {
+            font-size: 1.2em;
+            margin-bottom: 10px;
+            color: #ffd700;
+        }
+
+        .move-history {
+            max-height: 200px;
+            overflow-y: auto;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 5px;
+            padding: 10px;
+        }
+
+        .move-record {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .timer {
+            font-size: 1.5em;
+            text-align: center;
+            margin: 10px 0;
+        }
+
+        /* Анимации */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideIn {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease;
+        }
+
+        .slide-in {
+            animation: slideIn 0.5s ease;
+        }
+
+        /* Адаптивность */
+        @media (max-width: 900px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            
+            .chess-board {
+                max-width: 100%;
+            }
+            
+            .board-cell {
+                font-size: 30px;
+            }
+        }
+        
+        @media (max-width: 500px) {
+            .board-cell {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="fade-in">
+            <h1>Шахматы с ИИ</h1>
+            <p class="subtitle">Сыграйте против компьютера с различными уровнями сложности</p>
+        </header>
+
+        <main>
+            <div class="chess-board" id="chessBoard">
+                <!-- Доска будет сгенерирована через JavaScript -->
+            </div>
+        </main>
+
+        <aside class="control-panel slide-in">
+            <div class="panel-section">
+                <h2>Уровень сложности</h2>
+                <div class="difficulty-selector">
+                    <button class="difficulty-btn active" data-level="1">Новичок</button>
+                    <button class="difficulty-btn" data-level="2">Любитель</button>
+                    <button class="difficulty-btn" data-level="3">Продвинутый</button>
+                    <button class="difficulty-btn" data-level="4">Эксперт</button>
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h2>Управление игрой</h2>
+                <div class="game-controls">
+                    <button class="control-btn" id="newGame">Новая игра</button>
+                    <button class="control-btn reset" id="undoMove">Отменить ход</button>
+                </div>
+            </div>
+
+            <div class="panel-section game-info">
+                <h2>Информация о игре</h2>
+                <div class="status" id="gameStatus">Ваш ход (белые)</div>
+                <div class="timer" id="gameTimer">00:00</div>
+            </div>
+
+            <div class="panel-section">
+                <h2>История ходов</h2>
+                <div class="move-history" id="moveHistory">
+                    <!-- История ходов будет добавлена через JavaScript -->
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <script>
+        // Классы для шахматных фигур
+        class ChessPiece {
+            constructor(type, color, position) {
+                this.type = type; // 'pawn', 'rook', 'knight', 'bishop', 'queen', 'king'
+                this.color = color; // 'white' или 'black'
+                this.position = position; // { row: 0-7, col: 0-7 }
+                this.hasMoved = false;
+            }
+
+            getSymbol() {
+                // Используем Unicode символы для шахматных фигур
+                const symbols = {
+                    white: {
+                        king: '♔',
+                        queen: '♕',
+                        rook: '♖',
+                        bishop: '♗',
+                        knight: '♘',
+                        pawn: '♙'
+                    },
+                    black: {
+                        king: '♚',
+                        queen: '♛',
+                        rook: '♜',
+                        bishop: '♝',
+                        knight: '♞',
+                        pawn: '♟'
+                    }
+                };
+                
+                return symbols[this.color][this.type];
+            }
+        }
+
+        // Класс для шахматной игры
+        class ChessGame {
+            constructor() {
+                this.board = this.createInitialBoard();
+                this.currentPlayer = 'white';
+                this.selectedPiece = null;
+                this.possibleMoves = [];
+                this.gameOver = false;
+                this.moveHistory = [];
+                this.difficulty = 1;
+                this.gameTime = 0;
+                this.timerInterval = null;
+                this.kings = {
+                    white: { row: 7, col: 4 },
+                    black: { row: 0, col: 4 }
+                };
+                
+                this.initializeBoard();
+                this.startTimer();
+            }
+
+            createInitialBoard() {
+                const board = Array(8).fill().map(() => Array(8).fill(null));
+                
+                // Расставляем пешки
+                for (let col = 0; col < 8; col++) {
+                    board[1][col] = new ChessPiece('pawn', 'black', { row: 1, col });
+                    board[6][col] = new ChessPiece('pawn', 'white', { row: 6, col });
+                }
+                
+                // Расставляем остальные фигуры
+                const backRowPieces = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'];
+                
+                for (let col = 0; col < 8; col++) {
+                    board[0][col] = new ChessPiece(backRowPieces[col], 'black', { row: 0, col });
+                    board[7][col] = new ChessPiece(backRowPieces[col], 'white', { row: 7, col });
+                }
+                
+                return board;
+            }
+
+            initializeBoard() {
+                const boardElement = document.getElementById('chessBoard');
+                boardElement.innerHTML = '';
+                
+                for (let row = 0; row < 8; row++) {
+                    const rowElement = document.createElement('div');
+                    rowElement.className = 'board-row';
+                    
+                    for (let col = 0; col < 8; col++) {
+                        const cell = document.createElement('div');
+                        cell.className = `board-cell ${(row + col) % 2 === 0 ? 'white' : 'black'}`;
+                        cell.dataset.row = row;
+                        cell.dataset.col = col;
+                        
+                        const piece = this.board[row][col];
+                        if (piece) {
+                            const pieceElement = document.createElement('div');
+                            pieceElement.className = `piece ${piece.color}`;
+                            pieceElement.textContent = piece.getSymbol();
+                            pieceElement.dataset.piece = `${piece.color}-${piece.type}`;
+                            cell.appendChild(pieceElement);
+                        }
+                        
+                        cell.addEventListener('click', () => this.handleCellClick(row, col));
+                        rowElement.appendChild(cell);
+                    }
+                    
+                    boardElement.appendChild(rowElement);
+                }
+            }
+
+            handleCellClick(row, col) {
+                if (this.gameOver || this.currentPlayer === 'black') return;
+                
+                const clickedPiece = this.board[row][col];
+                
+                // Если выбрана своя фигура
+                if (clickedPiece && clickedPiece.color === this.currentPlayer) {
+                    this.selectPiece(row, col);
+                } 
+                // Если выбрана клетка для хода
+                else if (this.selectedPiece) {
+                    this.movePiece(row, col);
+                }
+            }
+
+            selectPiece(row, col) {
+                // Снимаем выделение с предыдущей фигуры
+                this.clearSelection();
+                
+                // Выделяем новую фигуру
+                this.selectedPiece = { row, col };
+                const cell = document.querySelector(`.board-cell[data-row="${row}"][data-col="${col}"]`);
+                cell.classList.add('selected');
+                
+                // Показываем возможные ходы
+                this.showPossibleMoves(row, col);
+            }
+
+            showPossibleMoves(row, col) {
+                this.possibleMoves = [];
+                const piece = this.board[row][col];
+                
+                if (!piece) return;
+                
+                // Логика показа возможных ходов для каждой фигуры
+                switch(piece.type) {
+                    case 'pawn':
+                        this.showPawnMoves(row, col, piece.color, piece.hasMoved);
+                        break;
+                    case 'knight':
+                        this.showKnightMoves(row, col, piece.color);
+                        break;
+                    case 'bishop':
+                        this.showBishopMoves(row, col, piece.color);
+                        break;
+                    case 'rook':
+                        this.showRookMoves(row, col, piece.color);
+                        break;
+                    case 'queen':
+                        this.showQueenMoves(row, col, piece.color);
+                        break;
+                    case 'king':
+                        this.showKingMoves(row, col, piece.color, piece.hasMoved);
+                        break;
+                }
+            }
+
+            showPawnMoves(row, col, color, hasMoved) {
+                const direction = color === 'white' ? -1 : 1;
+                const startRow = color === 'white' ? 6 : 1;
+                
+                // Ход вперед на одну клетку
+                if (this.isValidMove(row + direction, col) && !this.board[row + direction][col]) {
+                    this.addPossibleMove(row + direction, col, false);
+                    
+                    // Ход вперед на две клетки (только если пешка еще не двигалась и на начальной позиции)
+                    if (row === startRow && !hasMoved && 
+                        this.isValidMove(row + 2 * direction, col) && 
+                        !this.board[row + 2 * direction][col]) {
+                        this.addPossibleMove(row + 2 * direction, col, false);
+                    }
+                }
+                
+                // Взятие по диагонали
+                for (let offset of [-1, 1]) {
+                    const newRow = row + direction;
+                    const newCol = col + offset;
+                    
+                    if (this.isValidMove(newRow, newCol) && 
+                        this.board[newRow][newCol] && 
+                        this.board[newRow][newCol].color !== color) {
+                        this.addPossibleMove(newRow, newCol, true);
+                    }
+                }
+            }
+
+            showKnightMoves(row, col, color) {
+                const moves = [
+                    {r: -2, c: -1}, {r: -2, c: 1},
+                    {r: -1, c: -2}, {r: -1, c: 2},
+                    {r: 1, c: -2}, {r: 1, c: 2},
+                    {r: 2, c: -1}, {r: 2, c: 1}
+                ];
+                
+                for (let move of moves) {
+                    const newRow = row + move.r;
+                    const newCol = col + move.c;
+                    
+                    if (this.isValidMove(newRow, newCol)) {
+                        const targetPiece = this.board[newRow][newCol];
+                        if (!targetPiece || targetPiece.color !== color) {
+                            this.addPossibleMove(newRow, newCol, !!targetPiece);
+                        }
+                    }
+                }
+            }
+
+            showBishopMoves(row, col, color) {
+                const directions = [
+                    {r: -1, c: -1}, {r: -1, c: 1},
+                    {r: 1, c: -1}, {r: 1, c: 1}
+                ];
+                
+                for (let dir of directions) {
+                    let newRow = row + dir.r;
+                    let newCol = col + dir.c;
+                    
+                    while (this.isValidMove(newRow, newCol)) {
+                        const targetPiece = this.board[newRow][newCol];
+                        
+                        if (!targetPiece) {
+                            this.addPossibleMove(newRow, newCol, false);
+                        } else {
+                            if (targetPiece.color !== color) {
+                                this.addPossibleMove(newRow, newCol, true);
+                            }
+                            break;
+                        }
+                        
+                        newRow += dir.r;
+                        newCol += dir.c;
+                    }
+                }
+            }
+
+            showRookMoves(row, col, color) {
+                const directions = [
+                    {r: -1, c: 0}, {r: 1, c: 0},
+                    {r: 0, c: -1}, {r: 0, c: 1}
+                ];
+                
+                for (let dir of directions) {
+                    let newRow = row + dir.r;
+                    let newCol = col + dir.c;
+                    
+                    while (this.isValidMove(newRow, newCol)) {
+                        const targetPiece = this.board[newRow][newCol];
+                        
+                        if (!targetPiece) {
+                            this.addPossibleMove(newRow, newCol, false);
+                        } else {
+                            if (targetPiece.color !== color) {
+                                this.addPossibleMove(newRow, newCol, true);
+                            }
+                            break;
+                        }
+                        
+                        newRow += dir.r;
+                        newCol += dir.c;
+                    }
+                }
+            }
+
+            showQueenMoves(row, col, color) {
+                // Королева сочетает возможности ладьи и слона
+                this.showRookMoves(row, col, color);
+                this.showBishopMoves(row, col, color);
+            }
+
+            showKingMoves(row, col, color, hasMoved) {
+                const moves = [
+                    {r: -1, c: -1}, {r: -1, c: 0}, {r: -1, c: 1},
+                    {r: 0, c: -1},                 {r: 0, c: 1},
+                    {r: 1, c: -1},  {r: 1, c: 0},  {r: 1, c: 1}
+                ];
+                
+                for (let move of moves) {
+                    const newRow = row + move.r;
+                    const newCol = col + move.c;
+                    
+                    if (this.isValidMove(newRow, newCol)) {
+                        const targetPiece = this.board[newRow][newCol];
+                        if (!targetPiece || targetPiece.color !== color) {
+                            this.addPossibleMove(newRow, newCol, !!targetPiece);
+                        }
+                    }
+                }
+            }
+
+            addPossibleMove(row, col, isCapture) {
+                this.possibleMoves.push({ row, col, isCapture });
+                const cell = document.querySelector(`.board-cell[data-row="${row}"][data-col="${col}"]`);
+                if (cell) {
+                    cell.classList.add(isCapture ? 'possible-capture' : 'possible-move');
+                }
+            }
+
+            isValidMove(row, col) {
+                return row >= 0 && row < 8 && col >= 0 && col < 8;
+            }
+
+            movePiece(toRow, toCol) {
+                const fromRow = this.selectedPiece.row;
+                const fromCol = this.selectedPiece.col;
+                const piece = this.board[fromRow][fromCol];
+                
+                // Проверяем, является ли ход допустимым
+                const isValidMove = this.possibleMoves.some(move => 
+                    move.row === toRow && move.col === toCol);
+                
+                if (!isValidMove) {
+                    this.clearSelection();
+                    return;
+                }
+                
+                // Проверяем, съедается ли король
+                const capturedPiece = this.board[toRow][toCol];
+                if (capturedPiece && capturedPiece.type === 'king') {
+                    // Игра заканчивается, если съели короля
+                    this.endGame(this.currentPlayer);
+                    return;
+                }
+                
+                // Сохраняем ход в историю
+                this.moveHistory.push({
+                    from: { row: fromRow, col: fromCol },
+                    to: { row: toRow, col: toCol },
+                    piece: piece.type,
+                    captured: capturedPiece ? capturedPiece.type : null
+                });
+                
+                // Обновляем позицию короля, если двигаем короля
+                if (piece.type === 'king') {
+                    this.kings[piece.color] = { row: toRow, col: toCol };
+                }
+                
+                // Обычный ход
+                this.board[toRow][toCol] = piece;
+                this.board[fromRow][fromCol] = null;
+                piece.position = { row: toRow, col: toCol };
+                piece.hasMoved = true;
+                
+                // Очищаем выделение и возможные ходы
+                this.clearSelection();
+                
+                // Обновляем отображение доски
+                this.initializeBoard();
+                
+                // Добавляем ход в историю
+                this.updateMoveHistory();
+                
+                // Передаем ход компьютеру
+                this.currentPlayer = 'black';
+                document.getElementById('gameStatus').textContent = 'Ход компьютера...';
+                
+                // ИИ делает ход через небольшую задержку
+                setTimeout(() => this.makeAIMove(), 1000);
+            }
+
+            makeAIMove() {
+                if (this.gameOver) return;
+                
+                // Упрощенный ИИ: выбирает случайный допустимый ход
+                const possibleMoves = this.getAllPossibleMoves('black');
+                
+                if (possibleMoves.length === 0) {
+                    // Нет возможных ходов - мат или пат
+                    this.endGame('white');
+                    return;
+                }
+                
+                // Выбираем ход в зависимости от уровня сложности
+                let selectedMove;
+                if (this.difficulty === 1) {
+                    // Новичок: случайный ход
+                    selectedMove = possibleMoves[Math.floor(Math.random() * possibleMoves.length)];
+                } else {
+                    // Более высокие уровни сложности используют более умные алгоритмы
+                    // Для демонстрации выберем ход, который берет фигуру, если возможно
+                    const capturingMoves = possibleMoves.filter(move => move.capture);
+                    if (capturingMoves.length > 0) {
+                        selectedMove = capturingMoves[Math.floor(Math.random() * capturingMoves.length)];
+                    } else {
+                        selectedMove = possibleMoves[Math.floor(Math.random() * possibleMoves.length)];
+                    }
+                }
+                
+                // Выполняем ход
+                const { from, to } = selectedMove;
+                const piece = this.board[from.row][from.col];
+                
+                // Проверяем, съедается ли король
+                const capturedPiece = this.board[to.row][to.col];
+                if (capturedPiece && capturedPiece.type === 'king') {
+                    // Игра заканчивается, если съели короля
+                    this.endGame('black');
+                    return;
+                }
+                
+                // Сохраняем ход в историю
+                this.moveHistory.push({
+                    from: { row: from.row, col: from.col },
+                    to: { row: to.row, col: to.col },
+                    piece: piece.type,
+                    captured: capturedPiece ? capturedPiece.type : null
+                });
+                
+                // Обновляем позицию короля, если двигаем короля
+                if (piece.type === 'king') {
+                    this.kings[piece.color] = { row: to.row, col: to.col };
+                }
+                
+                // Обычный ход
+                this.board[to.row][to.col] = piece;
+                this.board[from.row][from.col] = null;
+                piece.position = { row: to.row, col: to.col };
+                piece.hasMoved = true;
+                
+                // Обновляем отображение
+                this.initializeBoard();
+                this.updateMoveHistory();
+                
+                // Передаем ход игроку
+                this.currentPlayer = 'white';
+                document.getElementById('gameStatus').textContent = 'Ваш ход (белые)';
+            }
+
+            getAllPossibleMoves(color) {
+                const moves = [];
+                
+                for (let row = 0; row < 8; row++) {
+                    for (let col = 0; col < 8; col++) {
+                        const piece = this.board[row][col];
+                        if (piece && piece.color === color) {
+                            // Для каждой фигуры получаем возможные ходы
+                            const pieceMoves = this.getPiecePossibleMoves(row, col);
+                            moves.push(...pieceMoves.map(move => ({
+                                from: { row, col },
+                                to: { row: move.row, col: move.col },
+                                capture: move.isCapture
+                            })));
+                        }
+                    }
+                }
+                
+                return moves;
+            }
+
+            getPiecePossibleMoves(row, col) {
+                const piece = this.board[row][col];
+                const moves = [];
+                
+                // Упрощенная логика для демонстрации
+                switch(piece.type) {
+                    case 'pawn':
+                        const direction = piece.color === 'white' ? -1 : 1;
+                        const startRow = piece.color === 'white' ? 6 : 1;
+                        
+                        // Ход вперед
+                        if (this.isValidMove(row + direction, col) && !this.board[row + direction][col]) {
+                            moves.push({ row: row + direction, col, isCapture: false });
+                            
+                            // Ход на две клетки
+                            if (row === startRow && !piece.hasMoved && 
+                                this.isValidMove(row + 2 * direction, col) && 
+                                !this.board[row + 2 * direction][col]) {
+                                moves.push({ row: row + 2 * direction, col, isCapture: false });
+                            }
+                        }
+                        
+                        // Взятие по диагонали
+                        for (let offset of [-1, 1]) {
+                            const newRow = row + direction;
+                            const newCol = col + offset;
+                            
+                            if (this.isValidMove(newRow, newCol) && 
+                                this.board[newRow][newCol] && 
+                                this.board[newRow][newCol].color !== piece.color) {
+                                moves.push({ row: newRow, col: newCol, isCapture: true });
+                            }
+                        }
+                        break;
+                        
+                    case 'knight':
+                        const knightMoves = [
+                            {r: -2, c: -1}, {r: -2, c: 1},
+                            {r: -1, c: -2}, {r: -1, c: 2},
+                            {r: 1, c: -2}, {r: 1, c: 2},
+                            {r: 2, c: -1}, {r: 2, c: 1}
+                        ];
+                        
+                        for (let move of knightMoves) {
+                            const newRow = row + move.r;
+                            const newCol = col + move.c;
+                            
+                            if (this.isValidMove(newRow, newCol)) {
+                                const targetPiece = this.board[newRow][newCol];
+                                if (!targetPiece || targetPiece.color !== piece.color) {
+                                    moves.push({ row: newRow, col: newCol, isCapture: !!targetPiece });
+                                }
+                            }
+                        }
+                        break;
+                        
+                    case 'bishop':
+                        const bishopDirections = [
+                            {r: -1, c: -1}, {r: -1, c: 1},
+                            {r: 1, c: -1}, {r: 1, c: 1}
+                        ];
+                        
+                        for (let dir of bishopDirections) {
+                            let newRow = row + dir.r;
+                            let newCol = col + dir.c;
+                            
+                            while (this.isValidMove(newRow, newCol)) {
+                                const targetPiece = this.board[newRow][newCol];
+                                
+                                if (!targetPiece) {
+                                    moves.push({ row: newRow, col: newCol, isCapture: false });
+                                } else {
+                                    if (targetPiece.color !== piece.color) {
+                                        moves.push({ row: newRow, col: newCol, isCapture: true });
+                                    }
+                                    break;
+                                }
+                                
+                                newRow += dir.r;
+                                newCol += dir.c;
+                            }
+                        }
+                        break;
+                        
+                    case 'rook':
+                        const rookDirections = [
+                            {r: -1, c: 0}, {r: 1, c: 0},
+                            {r: 0, c: -1}, {r: 0, c: 1}
+                        ];
+                        
+                        for (let dir of rookDirections) {
+                            let newRow = row + dir.r;
+                            let newCol = col + dir.c;
+                            
+                            while (this.isValidMove(newRow, newCol)) {
+                                const targetPiece = this.board[newRow][newCol];
+                                
+                                if (!targetPiece) {
+                                    moves.push({ row: newRow, col: newCol, isCapture: false });
+                                } else {
+                                    if (targetPiece.color !== piece.color) {
+                                        moves.push({ row: newRow, col: newCol, isCapture: true });
+                                    }
+                                    break;
+                                }
+                                
+                                newRow += dir.r;
+                                newCol += dir.c;
+                            }
+                        }
+                        break;
+                        
+                    case 'queen':
+                        // Королева сочетает возможности ладьи и слона
+                        const queenDirections = [
+                            {r: -1, c: -1}, {r: -1, c: 0}, {r: -1, c: 1},
+                            {r: 0, c: -1},                 {r: 0, c: 1},
+                            {r: 1, c: -1},  {r: 1, c: 0},  {r: 1, c: 1}
+                        ];
+                        
+                        for (let dir of queenDirections) {
+                            let newRow = row + dir.r;
+                            let newCol = col + dir.c;
+                            
+                            while (this.isValidMove(newRow, newCol)) {
+                                const targetPiece = this.board[newRow][newCol];
+                                
+                                if (!targetPiece) {
+                                    moves.push({ row: newRow, col: newCol, isCapture: false });
+                                } else {
+                                    if (targetPiece.color !== piece.color) {
+                                        moves.push({ row: newRow, col: newCol, isCapture: true });
+                                    }
+                                    break;
+                                }
+                                
+                                newRow += dir.r;
+                                newCol += dir.c;
+                            }
+                        }
+                        break;
+                        
+                    case 'king':
+                        const kingMoves = [
+                            {r: -1, c: -1}, {r: -1, c: 0}, {r: -1, c: 1},
+                            {r: 0, c: -1},                 {r: 0, c: 1},
+                            {r: 1, c: -1},  {r: 1, c: 0},  {r: 1, c: 1}
+                        ];
+                        
+                        for (let move of kingMoves) {
+                            const newRow = row + move.r;
+                            const newCol = col + move.c;
+                            
+                            if (this.isValidMove(newRow, newCol)) {
+                                const targetPiece = this.board[newRow][newCol];
+                                if (!targetPiece || targetPiece.color !== piece.color) {
+                                    moves.push({ row: newRow, col: newCol, isCapture: !!targetPiece });
+                                }
+                            }
+                        }
+                        break;
+                }
+                
+                return moves;
+            }
+
+            clearSelection() {
+                this.selectedPiece = null;
+                this.possibleMoves = [];
+                
+                // Убираем выделение со всех клеток
+                document.querySelectorAll('.board-cell.selected, .board-cell.possible-move, .board-cell.possible-capture')
+                    .forEach(cell => {
+                        cell.classList.remove('selected', 'possible-move', 'possible-capture');
+                    });
+            }
+
+            updateMoveHistory() {
+                const moveHistoryElement = document.getElementById('moveHistory');
+                moveHistoryElement.innerHTML = '';
+                
+                for (let i = 0; i < this.moveHistory.length; i++) {
+                    const move = this.moveHistory[i];
+                    const moveRecord = document.createElement('div');
+                    moveRecord.className = 'move-record';
+                    
+                    const moveNumber = Math.floor(i / 2) + 1;
+                    const isWhiteMove = i % 2 === 0;
+                    
+                    if (isWhiteMove) {
+                        moveRecord.innerHTML = `
+                            <span>${moveNumber}. ${this.getMoveNotation(move)}</span>
+                            <span>${this.moveHistory[i+1] ? this.getMoveNotation(this.moveHistory[i+1]) : ''}</span>
+                        `;
+                    }
+                    
+                    if (isWhiteMove || i === this.moveHistory.length - 1) {
+                        moveHistoryElement.appendChild(moveRecord);
+                    }
+                }
+                
+                // Прокручиваем к последнему ходу
+                moveHistoryElement.scrollTop = moveHistoryElement.scrollHeight;
+            }
+
+            getMoveNotation(move) {
+                const pieceChar = move.piece === 'pawn' ? '' : move.piece.charAt(0).toUpperCase();
+                const fromFile = String.fromCharCode(97 + move.from.col);
+                const fromRank = 8 - move.from.row;
+                const toFile = String.fromCharCode(97 + move.to.col);
+                const toRank = 8 - move.to.row;
+                const capture = move.captured ? 'x' : '';
+                
+                return `${pieceChar}${fromFile}${fromRank}${capture}${toFile}${toRank}`;
+            }
+
+            startTimer() {
+                this.timerInterval = setInterval(() => {
+                    this.gameTime++;
+                    this.updateTimer();
+                }, 1000);
+            }
+
+            updateTimer() {
+                const minutes = Math.floor(this.gameTime / 60);
+                const seconds = this.gameTime % 60;
+                document.getElementById('gameTimer').textContent = 
+                    `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            }
+
+            endGame(winner) {
+                this.gameOver = true;
+                clearInterval(this.timerInterval);
+                
+                if (winner === 'white') {
+                    document.getElementById('gameStatus').textContent = 'Поздравляем! Вы выиграли!';
+                } else {
+                    document.getElementById('gameStatus').textContent = 'Компьютер выиграл. Попробуйте еще раз!';
+                }
+            }
+
+            resetGame() {
+                clearInterval(this.timerInterval);
+                this.board = this.createInitialBoard();
+                this.currentPlayer = 'white';
+                this.selectedPiece = null;
+                this.possibleMoves = [];
+                this.gameOver = false;
+                this.moveHistory = [];
+                this.gameTime = 0;
+                this.kings = {
+                    white: { row: 7, col: 4 },
+                    black: { row: 0, col: 4 }
+                };
+                
+                this.initializeBoard();
+                this.updateMoveHistory();
+                this.updateTimer();
+                document.getElementById('gameStatus').textContent = 'Ваш ход (белые)';
+                
+                this.startTimer();
+            }
+
+            undoMove() {
+                if (this.moveHistory.length === 0 || this.currentPlayer === 'black') return;
+                
+                // Отменяем последний ход
+                const lastMove = this.moveHistory.pop();
+                
+                // Восстанавливаем фигуру на прежнее место
+                const piece = this.board[lastMove.to.row][lastMove.to.col];
+                this.board[lastMove.from.row][lastMove.from.col] = piece;
+                piece.position = { row: lastMove.from.row, col: lastMove.from.col };
+                
+                // Восстанавливаем взятую фигуру, если была
+                if (lastMove.captured) {
+                    this.board[lastMove.to.row][lastMove.to.col] = 
+                        new ChessPiece(lastMove.captured, 
+                                      this.currentPlayer === 'white' ? 'black' : 'white', 
+                                      { row: lastMove.to.row, col: lastMove.to.col });
+                    
+                    // Если восстанавливаем короля, обновляем его позицию
+                    if (lastMove.captured === 'king') {
+                        const color = this.currentPlayer === 'white' ? 'black' : 'white';
+                        this.kings[color] = { row: lastMove.to.row, col: lastMove.to.col };
+                    }
+                } else {
+                    this.board[lastMove.to.row][lastMove.to.col] = null;
+                }
+                
+                // Если отменяем ход компьютера, нужно отменить и ход игрока перед ним
+                if (this.currentPlayer === 'white' && this.moveHistory.length > 0) {
+                    const previousMove = this.moveHistory.pop();
+                    const previousPiece = this.board[previousMove.to.row][previousMove.to.col];
+                    this.board[previousMove.from.row][previousMove.from.col] = previousPiece;
+                    previousPiece.position = { row: previousMove.from.row, col: previousMove.from.col };
+                    
+                    if (previousMove.captured) {
+                        this.board[previousMove.to.row][previousMove.to.col] = 
+                            new ChessPiece(previousMove.captured, 'white', 
+                                          { row: previousMove.to.row, col: previousMove.to.col });
+                        
+                        // Если восстанавливаем короля, обновляем его позицию
+                        if (previousMove.captured === 'king') {
+                            this.kings['white'] = { row: previousMove.to.row, col: previousMove.to.col };
+                        }
+                    } else {
+                        this.board[previousMove.to.row][previousMove.to.col] = null;
+                    }
+                }
+                
+                this.initializeBoard();
+                this.updateMoveHistory();
+                this.currentPlayer = 'white';
+                document.getElementById('gameStatus').textContent = 'Ваш ход (белые)';
+            }
+
+            setDifficulty(level) {
+                this.difficulty = level;
+            }
+        }
+
+        // Инициализация игры после загрузки страницы
+        document.addEventListener('DOMContentLoaded', () => {
+            const game = new ChessGame();
+            
+            // Обработчики для кнопок управления
+            document.getElementById('newGame').addEventListener('click', () => {
+                game.resetGame();
+            });
+            
+            document.getElementById('undoMove').addEventListener('click', () => {
+                game.undoMove();
+            });
+            
+            // Обработчики для выбора уровня сложности
+            document.querySelectorAll('.difficulty-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.difficulty-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    game.setDifficulty(parseInt(btn.dataset.level));
+                });
+            });
+        });
+    </script>
+</body>
+</html>
